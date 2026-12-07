@@ -1,6 +1,8 @@
 import tkinter as tk
 from tkinter import font
 
+from training import find_mistakes
+
 
 SAMPLE_TEXT = "Сегодня хороший день для тренировки."
 WINDOW_COLOR = "#ffffff"
@@ -9,6 +11,8 @@ TEXT_COLOR = "#18243c"
 MUTED_COLOR = "#52627d"
 BORDER_COLOR = "#cfd9e6"
 ACCENT_COLOR = "#2952ad"
+ERROR_COLOR = "#a12935"
+ERROR_BACKGROUND = "#fce6e9"
 
 
 # показывает начальные значения времени, скорости, точности и ошибок
@@ -37,6 +41,37 @@ def create_stats(parent):
         ).pack(anchor="w", padx=12, pady=(2, 9))
 
     return stats_frame
+
+
+# отмечает опечатки после изменения поля ввода
+def check_input(event, status_label):
+    input_field = event.widget
+    if not input_field.edit_modified():
+        return
+
+    input_field.edit_modified(False)
+    typed_text = input_field.get("1.0", "end-1c")
+    mistakes = find_mistakes(SAMPLE_TEXT, typed_text)
+
+    input_field.tag_remove("mistake", "1.0", "end")
+    for position in mistakes:
+        start = f"1.0 + {position} chars"
+        input_field.tag_add("mistake", start, f"{start} + 1 chars")
+
+    if typed_text == SAMPLE_TEXT:
+        status_label.configure(text="Тренировка завершена.", fg=ACCENT_COLOR)
+        input_field.configure(state="disabled")
+    elif mistakes:
+        first_mistake = mistakes[0]
+        if first_mistake >= len(SAMPLE_TEXT):
+            message = "Уберите лишние символы."
+        elif SAMPLE_TEXT[first_mistake] == " ":
+            message = "Ожидался пробел."
+        else:
+            message = f"Ожидался символ «{SAMPLE_TEXT[first_mistake]}»."
+        status_label.configure(text=message, fg=ERROR_COLOR)
+    else:
+        status_label.configure(text="")
 
 
 # создаёт окно и размещает элементы тренировки
@@ -74,7 +109,12 @@ def create_window():
         bg=WINDOW_COLOR, fg=TEXT_COLOR, font=typing_font, relief="flat",
         highlightbackground=BORDER_COLOR, highlightcolor=ACCENT_COLOR, highlightthickness=1
     )
-    input_field.pack(fill="x", pady=(8, 36))
+    input_field.pack(fill="x", pady=(8, 0))
+
+    status_label = tk.Label(content, text="", anchor="w", height=1, bg=WINDOW_COLOR)
+    status_label.pack(fill="x", pady=(4, 10))
+    input_field.tag_configure("mistake", foreground=ERROR_COLOR, background=ERROR_BACKGROUND)
+    input_field.bind("<<Modified>>", lambda event: check_input(event, status_label))
     input_field.focus_set()
 
     create_stats(content).pack(fill="x")
