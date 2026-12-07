@@ -1,3 +1,6 @@
+from time import monotonic
+
+
 # возвращает позиции символов, которые отличаются от образца
 def find_mistakes(sample, typed_text):
     mistakes = []
@@ -5,3 +8,62 @@ def find_mistakes(sample, typed_text):
         if position >= len(sample) or character != sample[position]:
             mistakes.append(position)
     return mistakes
+
+
+# пропускает неизменившиеся начало и конец, чтобы не считать их повторно
+def find_new_positions(previous_text, typed_text):
+    start = 0
+    previous_end = len(previous_text)
+    new_end = len(typed_text)
+
+    while start < min(previous_end, new_end) and previous_text[start] == typed_text[start]:
+        start += 1
+    while (
+        previous_end > start and new_end > start
+        and previous_text[previous_end - 1] == typed_text[new_end - 1]
+    ):
+        previous_end -= 1
+        new_end -= 1
+
+    return range(start, new_end)
+
+
+class TrainingSession:
+    def __init__(self, sample):
+        self.sample = sample
+        self.typed_text = ""
+        self.started_at = None
+        self.finished_at = None
+        self.typed_count = 0
+        self.correct_count = 0
+        self.error_count = 0
+
+    # запоминает новые ошибки, даже если пользователь потом их исправит
+    def update(self, typed_text):
+        now = monotonic()
+        if self.started_at is None and typed_text:
+            self.started_at = now
+
+        mistakes = find_mistakes(self.sample, typed_text)
+        new_positions = find_new_positions(self.typed_text, typed_text)
+        self.typed_count += len(new_positions)
+        self.error_count += sum(1 for position in mistakes if position in new_positions)
+        self.correct_count = len(typed_text) - len(mistakes)
+        self.typed_text = typed_text
+
+        if typed_text == self.sample and self.finished_at is None:
+            self.finished_at = now
+        return mistakes
+
+    def get_stats(self):
+        if self.started_at is None:
+            return 0, 0, None, 0
+
+        end_time = self.finished_at
+        if end_time is None:
+            end_time = monotonic()
+
+        elapsed = end_time - self.started_at
+        speed = round(self.correct_count * 60 / elapsed) if elapsed >= 1 else 0
+        accuracy = round((self.typed_count - self.error_count) * 100 / self.typed_count)
+        return elapsed, speed, accuracy, self.error_count
