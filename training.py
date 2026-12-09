@@ -3,6 +3,7 @@ from time import monotonic
 
 
 WORD_COUNT = 25
+TRAINING_SECONDS = 30
 WORDS = (
     "август адрес арка атлас берег белка билет бочка ветер вечер весло весна "
     "город гроза двор дверь день доска дождь дорога дуб дым ёлка ёжик время "
@@ -60,9 +61,17 @@ class TrainingSession:
         self.correct_count = 0
         self.error_count = 0
 
+    def finish_if_time_is_up(self, now):
+        if self.started_at is not None and now - self.started_at >= TRAINING_SECONDS:
+            self.finished_at = self.started_at + TRAINING_SECONDS
+        return self.finished_at is not None
+
     # запоминает новые ошибки, даже если пользователь потом их исправит
     def update(self, typed_text):
         now = monotonic()
+        if self.finish_if_time_is_up(now):
+            return find_mistakes(self.sample, self.typed_text)
+
         if self.started_at is None and typed_text:
             self.started_at = now
 
@@ -73,8 +82,6 @@ class TrainingSession:
         self.correct_count = len(typed_text) - len(mistakes)
         self.typed_text = typed_text
 
-        if typed_text == self.sample and self.finished_at is None:
-            self.finished_at = now
         return mistakes
 
     def get_stats(self):
@@ -85,7 +92,7 @@ class TrainingSession:
         if end_time is None:
             end_time = monotonic()
 
-        elapsed = end_time - self.started_at
+        elapsed = TRAINING_SECONDS if self.finished_at is not None else end_time - self.started_at
         speed = round(self.correct_count * 60 / elapsed) if elapsed >= 1 else 0
         accuracy = round((self.typed_count - self.error_count) * 100 / self.typed_count)
         return elapsed, speed, accuracy, self.error_count

@@ -1,3 +1,4 @@
+from time import monotonic
 import tkinter as tk
 from tkinter import font, ttk
 
@@ -72,7 +73,7 @@ def check_input(event, status_label, session, value_labels):
         input_field.tag_add("mistake", start, f"{start} + 1 chars")
 
     if session.finished_at is not None:
-        status_label.configure(text="Тренировка завершена.", fg=ACCENT_COLOR)
+        status_label.configure(text="Время вышло. Результат ниже.", fg=ACCENT_COLOR)
         input_field.configure(state="disabled")
     elif mistakes:
         first_mistake = mistakes[0]
@@ -157,6 +158,12 @@ def create_window():
 
     def update_timer():
         nonlocal timer_job
+        if session.finish_if_time_is_up(monotonic()):
+            timer_job = None
+            input_field.configure(state="disabled")
+            status_label.configure(text="Время вышло. Результат ниже.", fg=ACCENT_COLOR)
+            show_stats(session, value_labels)
+            return
         show_stats(session, value_labels)
         timer_job = window.after(250, update_timer)
 
